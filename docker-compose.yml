@@ -1,0 +1,20 @@
+services:
+  clickhouse:
+    image: clickhouse/clickhouse-server:25.3
+    container_name: agentic-telemetry-clickhouse
+    environment:
+      CLICKHOUSE_DB: agentic_demo
+      CLICKHOUSE_USER: demo_reader
+      CLICKHOUSE_PASSWORD: demo_reader_password
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: "1"
+    ports:
+      - "8123:8123"
+      - "9000:9000"
+    volumes:
+      - ./clickhouse/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD", "clickhouse-client", "--user", "demo_reader", "--password", "demo_reader_password", "--query", "SELECT 1"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+    restart: unless-stopped

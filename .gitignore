@@ -1,0 +1,7 @@
+node_modules/
+.env
+.tmp/
+dist/
+dist-server/
+playwright-report/
+test-results/

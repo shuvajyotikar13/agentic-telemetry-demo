@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>MCP Apps sandbox proxy</title>
+    <style>
+      html, body, iframe { width: 100%; min-height: 100%; margin: 0; border: 0; }
+      body { background: #081019; }
+      iframe { display: block; height: 100vh; }
+    </style>
+  </head>
+  <body>
+    <script>
+      (() => {
+        let view = null;
+
+        const rpc = (method, params = {}) => ({
+          jsonrpc: "2.0",
+          method,
+          params,
+        });
+
+        function cspMeta(configuration = {}) {
+          const connect = configuration.connectDomains?.join(" ") || "'none'";
+          const resources = configuration.resourceDomains?.join(" ") || "data: blob:";
+          const frames = configuration.frameDomains?.join(" ") || "'none'";
+          const policy = [
+            "default-src 'none'",
+            "script-src 'unsafe-inline'",
+            "style-src 'unsafe-inline'",
+            `img-src ${resources}`,
+            `font-src ${resources}`,
+            `connect-src ${connect}`,
+            `frame-src ${frames}`,
+            "object-src 'none'",
+            "base-uri 'none'",
+            "form-action 'none'",
+          ].join("; ");
+          return `<meta http-equiv="Content-Security-Policy" content="${policy}">`;
+        }
+
+        function loadView(params) {
+          view?.remove();
+          view = document.createElement("iframe");
+          view.title = "Sandboxed MCP telemetry application";
+          view.setAttribute("sandbox", params.sandbox || "allow-scripts");
+          const meta = cspMeta(params.csp);
+          view.srcdoc = params.html.includes("<head>")
+            ? params.html.replace("<head>", `<head>${meta}`)
+            : `${meta}${params.html}`;
+          document.body.appendChild(view);
+        }
+
+        window.addEventListener("message", (event) => {
+          const message = event.data;
+          if (!message || message.jsonrpc !== "2.0") return;
+
+          if (event.source === window.parent) {
+            if (message.method === "ui/notifications/sandbox-resource-ready") {
+              loadView(message.params || {});
+              return;
+            }
+            if (!message.method?.startsWith("ui/notifications/sandbox-")) {
+              view?.contentWindow?.postMessage(message, "*");
+            }
+            return;
+          }
+
+          if (view && event.source === view.contentWindow) {
+            if (!message.method?.startsWith("ui/notifications/sandbox-")) {
+              window.parent.postMessage(message, "*");
+            }
+          }
+        });
+
+        window.parent.postMessage(
+          rpc("ui/notifications/sandbox-proxy-ready"),
+          "*",
+        );
+      })();
+    </script>
+  </body>
+</html>
